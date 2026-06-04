@@ -1,0 +1,538 @@
+; NUMBER GUESSING GAME - EMU8086
+.MODEL SMALL
+.STACK 100h
+VID EQU 0B800h
+D1 EQU 0C9h
+D2 EQU 0BBh
+D3 EQU 0C8h
+D4 EQU 0BCh
+D5 EQU 0CDh
+D6 EQU 0BAh
+C1 EQU 0DAh
+C2 EQU 0BFh
+C3 EQU 0C0h
+C4 EQU 0D9h
+C5 EQU 0C4h
+C6 EQU 0B3h
+DM EQU 04h
+W EQU 0Fh
+Y EQU 0Eh
+C EQU 03h
+G EQU 02h
+R EQU 04h
+.DATA
+t1 DB 'NUMBER GUESSING GAME$'
+w1 DB 'WELCOME TO THE NUMBER GUESSING GAME!$'
+o1 DB '1. START GAME$'
+o2 DB '2. HOW TO PLAY$'
+o3 DB '3. EXIT$'
+sel_str DB 'SELECT OPTION > $'
+hp1 DB 'I PICK A SECRET NUMBER BETWEEN 1 AND THE RANGE$'
+hp2 DB 'YOU GUESS IT. I SAY TOO HIGH OR TOO LOW$'
+hp3 DB 'GUESS CORRECTLY WITHIN THE ATTEMPTS TO WIN!$'
+hp4 DB 'BETTER SCORE FOR FEWER GUESSES USED$'
+dt DB 'DIFFICULTY SELECTION$'
+d1 DB 'E - EASY   (1-50, 10 ATTEMPTS)$'
+d2 DB 'M - MEDIUM (1-50, 7 ATTEMPTS)$'
+d3 DB 'H - HARD   (1-50, 5 ATTEMPTS)$'
+ea DB 'EASY  $'
+ma DB 'MEDIUM$'
+ha DB 'HARD  $'
+gl DB 'YOUR GUESS: $'
+att_str DB 'ATTEMPTS:$'
+sl DB 'SCORE:$'
+rl DB 'ROUND:$'
+diff_str DB 'DIFF:$'
+mh DB '>>> TOO HIGH! <<<$'
+ml DB '>>> TOO LOW!  <<<$'
+mw DB '>>> YOU WIN! <<<$'
+mg DB '>>> GAME OVER <<<$'
+mr DB 'THE NUMBER WAS: $'
+pa DB 'PLAY AGAIN? (Y/N): $'
+pk DB 'PRESS ANY KEY...$'
+rg DB 'GUESS 1-$'
+au DB 'ATTEMPTS USED:$'
+drow DB 27 DUP(' '),DM,'   ',DM,'   ',DM,'   ',DM,'   ',DM,'   ',DM,'   ',DM,26 DUP(' '),'$'
+btop DB 27 DUP(' '),C1,23 DUP(C5),C2,26 DUP(' '),'$'
+bbot DB 27 DUP(' '),C3,23 DUP(C5),C4,26 DUP(' '),'$'
+stop DB 28 DUP(' '),C1,21 DUP(C5),C2,27 DUP(' '),'$'
+sbot DB 28 DUP(' '),C3,21 DUP(C5),C4,27 DUP(' '),'$'
+df DB 1
+at DB 0
+mx DB 7
+rd DB 1
+au_val DB 0
+DB 0
+se DW 0
+rn DW 50
+sc DW 0
+dfnptr DW 0
+.CODE
+MV MACRO r,c
+  MOV AH,02h
+  MOV BH,0
+  MOV DH,r
+  MOV DL,c
+  INT 10h
+ENDM
+CL MACRO a
+  MOV AH,06h
+  MOV AL,0
+  MOV BH,a
+  MOV CX,0
+  MOV DX,184Fh
+  INT 10h
+ENDM
+MP MACRO r,c,ch,at
+  MOV AH,02h
+  MOV BH,0
+  MOV DH,r
+  MOV DL,c
+  INT 10h
+  MOV AH,09h
+  MOV AL,ch
+  MOV BH,0
+  MOV BL,at
+  MOV CX,1
+  INT 10h
+ENDM
+MS MACRO r,c,str,at
+  MOV AH,02h
+  MOV BH,0
+  MOV DH,r
+  MOV DL,c
+  INT 10h
+  MOV SI,OFFSET str
+  MOV BH,at
+  CALL WS
+ENDM
+MHL MACRO r,c,l,at
+  MOV AH,02h
+  MOV BH,0
+  MOV DH,r
+  MOV DL,c
+  INT 10h
+  MOV AH,09h
+  MOV AL,C5
+  MOV BL,at
+  MOV CX,l
+  INT 10h
+ENDM
+WS PROC
+  PUSH AX
+  PUSH BX
+  PUSH CX
+  PUSH DX
+  PUSH SI
+  PUSH DI
+  PUSH ES
+  MOV AX,VID
+  MOV ES,AX
+  MOV AX,80
+  MUL DH
+  XOR DH,DH
+  ADD AX,DX
+  SHL AX,1
+  MOV DI,AX
+WS_LOOP:
+  MOV AL,[SI]
+  CMP AL,'$'
+  JE WS_END
+  MOV AH,BH
+  STOSW
+  INC SI
+  JMP WS_LOOP
+WS_END:
+  POP ES
+  POP DI
+  POP SI
+  POP DX
+  POP CX
+  POP BX
+  POP AX
+  RET
+WS ENDP
+BR PROC
+  PUSH AX
+  PUSH BX
+  PUSH CX
+  PUSH DX
+  PUSH DI
+  PUSH ES
+  MOV AX,VID
+  MOV ES,AX
+  XOR DI,DI
+  MOV AL,D1
+  MOV AH,C
+  STOSW
+  MOV AL,D5
+  MOV CX,78
+  REP STOSW
+  MOV AL,D2
+  STOSW
+  MOV CX,23
+  MOV DI,160
+B1:
+  PUSH CX
+  SUB DI,2
+  MOV AL,D6
+  STOSW
+  ADD DI,158
+  STOSW
+  ADD DI,2
+  POP CX
+  LOOP B1
+  MOV DI,24*160
+  MOV AL,D3
+  STOSW
+  MOV AL,D5
+  MOV CX,78
+  REP STOSW
+  MOV AL,D4
+  STOSW
+  POP ES
+  POP DI
+  POP DX
+  POP CX
+  POP BX
+  POP AX
+  RET
+BR ENDP
+TT PROC
+  MS 2,1,drow,Y
+  MS 3,1,btop,Y
+  MS 4,30,t1,Y
+  MS 5,1,bbot,Y
+  MS 6,1,drow,Y
+  RET
+TT ENDP
+ST PROC
+  MS 2,1,stop,Y
+  MS 3,31,t1,Y
+  MS 4,1,sbot,Y
+  RET
+ST ENDP
+MN PROC
+  CL 7
+  CALL BR
+  CALL TT
+  MS 9,1,btop,C
+  MS 13,1,bbot,C
+  MP 10,28,C6,C
+  MP 10,52,C6,C
+  MP 11,28,C6,C
+  MP 11,52,C6,C
+  MP 12,28,C6,C
+  MP 12,52,C6,C
+  MS 10,32,o1,W
+  MS 11,32,o2,W
+  MS 12,32,o3,W
+  MS 17,22,w1,G
+  MS 19,30,sel_str,C
+  RET
+MN ENDP
+HP PROC
+  CL 7
+  CALL BR
+  MS 8,30,o2,Y
+  MS 10,12,hp1,W
+  MS 12,12,hp2,W
+  MS 14,12,hp3,W
+  MS 16,12,hp4,W
+  MS 22,25,pk,C
+  CALL GK
+  RET
+HP ENDP
+DIF PROC
+  CL 7
+  CALL BR
+  CALL ST
+  MS 7,24,dt,C
+  MP 9,24,C1,C
+  MHL 9,25,31,C
+  MP 9,56,C2,C
+  MP 13,24,C3,C
+  MHL 13,25,31,C
+  MP 13,56,C4,C
+  MP 10,24,C6,C
+  MP 10,56,C6,C
+  MP 11,24,C6,C
+  MP 11,56,C6,C
+  MP 12,24,C6,C
+  MP 12,56,C6,C
+  MS 10,27,d1,W
+  MS 11,27,d2,W
+  MS 12,27,d3,W
+  MS 15,26,t1,C
+  MS 18,24,sel_str,C
+  RET
+DIF ENDP
+GM PROC
+  CL 7
+  CALL BR
+  CALL ST
+  MP 6,6,C6,C
+  MP 6,24,C6,C
+  MP 6,44,C6,C
+  MP 6,62,C6,C
+  MP 7,6,C6,C
+  MP 7,24,C6,C
+  MP 7,44,C6,C
+  MP 7,62,C6,C
+  MS 6,7,diff_str,C
+  MS 6,26,att_str,C
+  MS 6,46,sl,C
+  MS 6,64,rl,C
+  MOV SI,dfnptr
+  CMP SI,0
+  JNE GM_SKIP
+  MOV SI,OFFSET ma
+GM_SKIP:
+  MV 7,7
+  MOV BH,C
+  CALL WS
+  MV 7,30
+  XOR AH,AH
+  MOV AL,at
+  CALL PN
+  MV 7,50
+  MOV AX,sc
+  CALL PN
+  MV 7,66
+  XOR AH,AH
+  MOV AL,rd
+  CALL PN
+  MS 9,6,rg,W
+  MOV AX,rn
+  CALL PN
+  MS 12,6,gl,W
+  RET
+GM ENDP
+PN PROC
+  PUSH AX
+  PUSH BX
+  PUSH CX
+  PUSH DX
+  MOV BX,10
+  XOR CX,CX
+P1:
+  XOR DX,DX
+  DIV BX
+  PUSH DX
+  INC CX
+  CMP AX,0
+  JNE P1
+P2:
+  POP DX
+  ADD DL,'0'
+  MOV AH,02h
+  INT 21h
+  LOOP P2
+  POP DX
+  POP CX
+  POP BX
+  POP AX
+  RET
+PN ENDP
+READNUM PROC
+  PUSH BX
+  PUSH CX
+  PUSH DX
+  XOR BX,BX
+R1:
+  MOV AH,00h
+  INT 16h
+  CMP AL,0Dh
+  JE R2
+  CMP AL,'0'
+  JB R1
+  CMP AL,'9'
+  JA R1
+  MOV AH,0Eh
+  INT 10h
+  AND AX,0Fh
+  PUSH AX
+  MOV AX,BX
+  MOV CX,10
+  MUL CX
+  MOV BX,AX
+  POP AX
+  ADD BX,AX
+  JMP R1
+R2:
+  MOV AX,BX
+  POP DX
+  POP CX
+  POP BX
+  RET
+READNUM ENDP
+RAND PROC
+  PUSH AX
+  PUSH CX
+  PUSH DX
+  MOV AH,00h
+  INT 1Ah
+  ADD se,DX
+  MOV AX,se
+  XOR DX,DX
+  MOV CX,rn
+  DIV CX
+  MOV AX,DX
+  INC AX
+  MOV se,AX
+  POP DX
+  POP CX
+  POP AX
+  RET
+RAND ENDP
+GK PROC
+  MOV AH,00h
+  INT 16h
+  RET
+GK ENDP
+VT PROC
+  CL 7
+  CALL BR
+  MS 6,31,mw,G
+  MS 9,34,sl,W
+  MOV AX,sc
+  CALL PN
+  MS 11,28,au,W
+  XOR AH,AH
+  MOV AL,au_val
+  CALL PN
+  MS 15,28,pa,C
+  RET
+VT ENDP
+LS PROC
+  CL 7
+  CALL BR
+  MS 6,30,mg,R
+  MS 8,28,mr,W
+  MOV AX,se
+  CALL PN
+  MS 10,34,sl,W
+  MOV AX,sc
+  CALL PN
+  MS 12,28,au,W
+  XOR AH,AH
+  MOV AL,au_val
+  CALL PN
+  MS 15,28,pa,C
+  RET
+LS ENDP
+MAIN PROC
+  MOV AX,@DATA
+  MOV DS,AX
+LP:
+  CALL MN
+KI:
+  CALL GK
+  CMP AL,'1'
+  JE GD2
+  CMP AL,'2'
+  JE HT
+  CMP AL,'3'
+  JE EX
+  JMP KI
+HT:
+  CALL HP
+  JMP LP
+GD2:
+  CALL DIF
+KJ:
+  CALL GK
+  AND AL,0DFh
+  CMP AL,'E'
+  JE SEL_E
+  CMP AL,'M'
+  JE SM
+  CMP AL,'H'
+  JE SH
+  JMP KJ
+SEL_E:
+  MOV df,0
+  MOV mx,10
+  MOV rn,50
+  MOV dfnptr,OFFSET ea
+  JMP GS
+SM:
+  MOV df,1
+  MOV mx,7
+  MOV rn,50
+  MOV dfnptr,OFFSET ma
+  JMP GS
+SH:
+  MOV df,2
+  MOV mx,5
+  MOV rn,50
+  MOV dfnptr,OFFSET ha
+GS:
+  MOV sc,0
+  MOV rd,0
+NR:
+  INC rd
+  CALL RAND
+  MOV AL,mx
+  MOV at,AL
+  MOV au_val,0
+PL:
+  CALL GM
+  MV 12,20
+GUESS_LP:
+  CALL READNUM
+  CMP AX,se
+  JE PW
+  JA PH
+  JB PLW
+PH:
+  MS 15,6,mh,R
+  DEC at
+  JMP PC
+PLW:
+  MS 15,6,ml,R
+  DEC at
+PC:
+  INC au_val
+  MOV AL,at
+  CMP AL,0
+  JE PO
+  MV 7,30
+  XOR AH,AH
+  MOV AL,at
+  CALL PN
+  MOV DL,' '
+  MOV AH,02h
+  INT 21h
+  MS 12,6,gl,W
+  MV 12,20
+  JMP GUESS_LP
+PW:
+  INC au_val
+  MS 15,6,mw,G
+  XOR AH,AH
+  MOV AL,at
+  INC AX
+  ADD sc,AX
+  MV 7,50
+  MOV AX,sc
+  CALL PN
+  MS 20,28,pk,W
+  CALL GK
+  CALL VT
+  JMP PAGAIN
+PO:
+  MS 20,28,pk,W
+  CALL GK
+  CALL LS
+PAGAIN:
+  CALL GK
+  AND AL,0DFh
+  CMP AL,'Y'
+  JE NR
+  JMP LP
+EX:
+  MOV AX,4C00h
+  INT 21h
+MAIN ENDP
+END MAIN
